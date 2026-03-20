@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Halo — Voice Calls</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface2: #1c1c28;
+      --border: rgba(255,255,255,0.07);
+      --accent: #7c6af7;
+      --accent2: #a78bfa;
+      --green: #4ade80;
+      --red: #f87171;
+      --text: #e8e8f0;
+      --muted: #6b6b85;
+      --glow: rgba(124, 106, 247, 0.25);
+    }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(124,106,247,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -150px; right: -100px;
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(167,139,250,0.07) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.4rem;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .tagline {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      animation: fadeUp 0.6s ease 0.1s both;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.5;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      padding: 8px 14px;
+      background: var(--surface2);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .status-dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-dot.calling   { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); animation: pulse 1.2s ease infinite; }
+    .status-dot.error     { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    .status-text {
+      font-size: 0.72rem;
+      color: var(--muted);
+      flex: 1;
+      letter-spacing: 0.05em;
+    }
+
+    .signal {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+
+    .signal-bar { width: 3px; background: var(--muted); border-radius: 2px; transition: background 0.3s; }
+    .signal-bar:nth-child(1) { height: 4px; }
+    .signal-bar:nth-child(2) { height: 7px; }
+    .signal-bar:nth-child(3) { height: 10px; }
+    .signal-bar:nth-child(4) { height: 14px; }
+    .signal.active .signal-bar { background: var(--green); }
+
+    .section-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .id-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 24px;
+    }
+
+    .id-value {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--accent2);
+      flex: 1;
+      letter-spacing: 0.08em;
+    }
+
+    .copy-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      transition: all 0.2s;
+    }
+
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent2); }
+    .copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .divider span {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .input-group { margin-bottom: 16px; }
+
+    input[type="text"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      letter-spacing: 0.05em;
+    }
+
+    input[type="text"]::placeholder { color: var(--muted); }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--glow);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(124,106,247,0.3);
+    }
+
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(124,106,247,0.45); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-danger {
+      background: rgba(248,113,113,0.12);
+      color: var(--red);
+      border: 1px solid rgba(248,113,113,0.25);
+    }
+
+    .btn-danger:hover { background: rgba(248,113,113,0.2); box-shadow: 0 0 20px rgba(248,113,113,0.15); }
+
+    .call-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 10px 0;
+    }
+
+    .call-screen.active { display: flex; }
+
+    .caller-avatar {
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), #5b4fcf);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.2rem;
+      color: #fff;
+      position: relative;
+    }
+
+    .caller-avatar::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      opacity: 0;
+      animation: ringPulse 2s ease infinite;
+    }
+
+    .caller-avatar::after {
+      content: '';
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+      border: 1px solid var(--accent2);
+      opacity: 0;
+      animation: ringPulse 2s ease 0.5s infinite;
+    }
+
+    .caller-id { font-size: 1rem; color: var(--text); letter-spacing: 0.06em; }
+    .call-duration { font-size: 0.75rem; color: var(--green); letter-spacing: 0.15em; }
+
+    .incoming-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10,10,15,0.92);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .incoming-overlay.active { display: flex; }
+
+    .incoming-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 40px 36px;
+      text-align: center;
+      max-width: 300px;
+      width: 90%;
+      animation: scaleIn 0.3s ease both;
+    }
+
+    .incoming-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .incoming-caller { font-family: 'DM Serif Display', serif; font-size: 1.6rem; color: var(--text); margin-bottom: 6px; }
+    .incoming-sub { font-size: 0.72rem; color: var(--muted); margin-bottom: 36px; }
+
+    .call-actions { display: flex; gap: 20px; justify-content: center; }
+
+    .action-btn {
+      width: 60px; height: 60px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .action-btn.accept { background: linear-gradient(135deg, #22c55e, #4ade80); box-shadow: 0 4px 20px rgba(74,222,128,0.35); }
+    .action-btn.accept:hover { transform: scale(1.1); }
+    .action-btn.reject { background: linear-gradient(135deg, #ef4444, #f87171); box-shadow: 0 4px 20px rgba(248,113,113,0.35); }
+    .action-btn.reject:hover { transform: scale(1.1); }
+
+    .log {
+      margin-top: 20px;
+      padding: 12px;
+      background: var(--surface2);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      max-height: 90px;
+      overflow-y: auto;
+      animation: fadeUp 0.6s ease 0.2s both;
+    }
+
+    .log::-webkit-scrollbar { width: 3px; }
+    .log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-entry { font-size: 0.65rem; color: var(--muted); padding: 2px 0; letter-spacing: 0.03em; }
+    .log-entry.event { color: var(--accent2); }
+    .log-entry.success { color: var(--green); }
+    .log-entry.error { color: var(--red); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+    @keyframes ringPulse {
+      0%   { opacity: 0.8; transform: scale(1); }
+      100% { opacity: 0;   transform: scale(1.4); }
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="logo">Halo</div>
+    <div class="tagline">Peer-to-peer voice calls</div>
+  </div>
+
+  <div class="card">
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">Connecting…</span>
+      <div class="signal" id="signal">
+        <div class="signal-bar"></div>
+        <div class="signal-bar"></div>
+        <div class="signal-bar"></div>
+        <div class="signal-bar"></div>
+      </div>
+    </div>
+
+    <div class="section-label">Your ID</div>
+    <div class="id-box">
+      <span class="id-value" id="myId">—</span>
+      <button class="copy-btn" id="copyBtn" onclick="copyId()">Copy</button>
+    </div>
+
+    <div id="idleView">
+      <div class="divider"><span>Call someone</span></div>
+      <div class="input-group">
+        <input type="text" id="remoteIdInput" placeholder="Enter their ID…" autocomplete="off" spellcheck="false"/>
+      </div>
+      <button class="btn btn-primary" id="callBtn" onclick="startCall()" disabled>
+        📞 &nbsp;Call
+      </button>
+    </div>
+
+    <div class="call-screen" id="callScreen">
+      <div class="caller-avatar" id="callerAvatar">?</div>
+      <div>
+        <div class="caller-id" id="callerIdDisplay">—</div>
+        <div class="call-duration" id="callDuration">00:00</div>
+      </div>
+      <button class="btn btn-danger" onclick="hangUp()">⏹ &nbsp;Hang Up</button>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+</div>
+
+<div class="incoming-overlay" id="incomingOverlay">
+  <div class="incoming-card">
+    <div class="incoming-label">Incoming call</div>
+    <div class="incoming-caller" id="incomingCallerId">—</div>
+    <div class="incoming-sub">wants to talk</div>
+    <div class="call-actions">
+      <button class="action-btn reject" onclick="rejectCall()" title="Decline">📵</button>
+      <button class="action-btn accept" onclick="acceptCall()" title="Accept">📞</button>
+    </div>
+  </div>
+</div>
+
+<audio id="remoteAudio" autoplay></audio>
+
+<script>
+  // ── Auto-detect WebSocket URL (works locally AND on Railway/any host) ──
+  const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+
+  const ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ];
+
+  let myId = null, ws = null, pc = null;
+  let localStream = null, remoteId = null;
+  let incomingOffer = null, callTimer = null, callSeconds = 0;
+
+  // ── UI ────────────────────────────────────────────────────
+  function log(msg, type = '') {
+    const el = document.getElementById('log');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${type}`;
+    entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    el.appendChild(entry);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setStatus(text, state = '') {
+    document.getElementById('statusText').textContent = text;
+    document.getElementById('statusDot').className = 'status-dot' + (state ? ' ' + state : '');
+    document.getElementById('signal').className = 'signal' + (state === 'connected' ? ' active' : '');
+  }
+
+  function showCallScreen(peerId) {
+    document.getElementById('idleView').style.display = 'none';
+    document.getElementById('callScreen').classList.add('active');
+    document.getElementById('callerIdDisplay').textContent = peerId;
+    document.getElementById('callerAvatar').textContent = peerId.charAt(0).toUpperCase();
+    callSeconds = 0;
+    clearInterval(callTimer);
+    callTimer = setInterval(() => {
+      callSeconds++;
+      const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+      const s = String(callSeconds % 60).padStart(2, '0');
+      document.getElementById('callDuration').textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function showIdleScreen() {
+    document.getElementById('idleView').style.display = 'block';
+    document.getElementById('callScreen').classList.remove('active');
+    clearInterval(callTimer);
+    document.getElementById('callDuration').textContent = '00:00';
+    remoteId = null;
+  }
+
+  function showIncoming(callerId) {
+    document.getElementById('incomingCallerId').textContent = callerId;
+    document.getElementById('incomingOverlay').classList.add('active');
+  }
+
+  function hideIncoming() {
+    document.getElementById('incomingOverlay').classList.remove('active');
+  }
+
+  function copyId() {
+    navigator.clipboard.writeText(myId).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+    });
+  }
+
+  // ── Signalling ────────────────────────────────────────────
+  function connectSignalling() {
+    ws = new WebSocket(WS_URL);
+
+    ws.onopen = () => log('Connected to signalling server', 'success');
+
+    ws.onmessage = async ({ data }) => {
+      const msg = JSON.parse(data);
+      switch (msg.type) {
+        case 'welcome':
+          myId = msg.id;
+          document.getElementById('myId').textContent = myId;
+          document.getElementById('callBtn').disabled = false;
+          setStatus('Ready — share your ID', 'connected');
+          log(`Your ID: ${myId}`, 'success');
+          break;
+        case 'offer':
+          incomingOffer = msg;
+          remoteId = msg.from;
+          showIncoming(msg.from);
+          log(`Incoming call from ${msg.from}`, 'event');
+          break;
+        case 'answer':
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            log('Call connected', 'success');
+            setStatus(`In call with ${remoteId}`, 'connected');
+            showCallScreen(remoteId);
+          }
+          break;
+        case 'ice':
+          if (pc) {
+            try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch {}
+          }
+          break;
+        case 'hangup':
+          log(`${msg.from} ended the call`, 'event');
+          cleanupCall();
+          break;
+        case 'reject':
+          log('Call was declined', 'error');
+          cleanupCall();
+          setStatus('Call declined', 'error');
+          setTimeout(() => setStatus('Ready — share your ID', 'connected'), 3000);
+          break;
+        case 'error':
+          log(`Error: ${msg.message}`, 'error');
+          setStatus(msg.message, 'error');
+          break;
+      }
+    };
+
+    ws.onclose = () => {
+      setStatus('Disconnected. Reconnecting…', 'error');
+      document.getElementById('callBtn').disabled = true;
+      setTimeout(connectSignalling, 3000);
+    };
+
+    ws.onerror = () => setStatus('Cannot reach server', 'error');
+  }
+
+  function send(obj) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  }
+
+  // ── WebRTC ────────────────────────────────────────────────
+  async function getLocalStream() {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    return localStream;
+  }
+
+  function createPeerConnection() {
+    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) send({ type: 'ice', to: remoteId, candidate });
+    };
+    pc.ontrack = ({ streams }) => {
+      document.getElementById('remoteAudio').srcObject = streams[0];
+      log('Remote audio stream received', 'success');
+    };
+    pc.onconnectionstatechange = () => {
+      log(`Connection: ${pc.connectionState}`);
+      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+        log('Peer connection lost', 'error');
+        cleanupCall();
+      }
+    };
+    if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  }
+
+  async function startCall() {
+    const target = document.getElementById('remoteIdInput').value.trim();
+    if (!target || target === myId) return;
+    remoteId = target;
+    setStatus(`Calling ${remoteId}…`, 'calling');
+    log(`Calling ${remoteId}…`, 'event');
+    try {
+      await getLocalStream();
+      createPeerConnection();
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      send({ type: 'offer', to: remoteId, from: myId, sdp: pc.localDescription });
+    } catch (err) {
+      log(`Error: ${err.message}`, 'error');
+      setStatus('Mic access denied', 'error');
+      cleanupCall();
+    }
+  }
+
+  async function acceptCall() {
+    hideIncoming();
+    setStatus(`Connecting with ${remoteId}…`, 'calling');
+    try {
+      await getLocalStream();
+      createPeerConnection();
+      await pc.setRemoteDescription(new RTCSessionDescription(incomingOffer.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      send({ type: 'answer', to: remoteId, from: myId, sdp: pc.localDescription });
+      log('Call accepted', 'success');
+      setStatus(`In call with ${remoteId}`, 'connected');
+      showCallScreen(remoteId);
+    } catch (err) {
+      log(`Error: ${err.message}`, 'error');
+      cleanupCall();
+    }
+  }
+
+  function rejectCall() {
+    hideIncoming();
+    send({ type: 'reject', to: remoteId, from: myId });
+    incomingOffer = null;
+    remoteId = null;
+  }
+
+  function hangUp() {
+    send({ type: 'hangup', to: remoteId, from: myId });
+    log('You ended the call');
+    cleanupCall();
+  }
+
+  function cleanupCall() {
+    if (pc) { pc.close(); pc = null; }
+    if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+    document.getElementById('remoteAudio').srcObject = null;
+    incomingOffer = null;
+    showIdleScreen();
+    setStatus('Ready — share your ID', 'connected');
+  }
+
+  document.getElementById('remoteIdInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startCall();
+  });
+
+  connectSignalling();
+</script>
+</body>
+</html>
