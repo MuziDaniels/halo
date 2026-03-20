@@ -1,0 +1,15 @@
+{
+  "name": "halo-voice",
+  "version": "1.0.0",
+  "description": "Peer-to-peer voice calls via WebRTC",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
